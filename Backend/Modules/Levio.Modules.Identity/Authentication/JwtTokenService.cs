@@ -34,7 +34,8 @@ namespace Levio.Modules.Identity.Authentication
 
                 new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
 
-                new("employeeCode", user.EmployeeCode)
+                new("employeeCode", user.EmployeeCode),
+                new("organizationId", user.OrganizationId.ToString())
 
             };
 

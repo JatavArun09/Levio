@@ -1,4 +1,3 @@
-using Levio.Modules.LeaveManagement.Domain.Enums;
 using Levio.SharedKernel.Domain;
 
 namespace Levio.Modules.LeaveManagement.Domain.Entities
@@ -7,9 +6,15 @@ namespace Levio.Modules.LeaveManagement.Domain.Entities
     {
         public string Name { get; set; } = string.Empty;
 
-        public LeaveTypeCode Code { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public bool? AllowHalfDay { get; set; }
+        public bool? CountCalendarDays { get; set; }
+        public int? MaxDaysPerRequest { get; set; }
+        public int? NoticeDays { get; set; }
 
         public int DefaultDaysPerYear { get; set; }
+
+        public long OrganizationId { get; set; }
 
         public bool IsActive { get; set; }
 

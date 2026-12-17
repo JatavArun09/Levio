@@ -24,6 +24,10 @@ namespace Levio.Infrastructure.Identity.Configurations
                 .HasMaxLength(100)
                 .IsRequired();
 
+            builder.Property(x => x.PreferredName).HasMaxLength(80);
+            builder.Property(x => x.WorkPhone).HasMaxLength(30);
+            builder.Property(x => x.WorkLocation).HasMaxLength(100);
+
             builder.Property(x => x.Email)
                 .HasMaxLength(255)
                 .IsRequired();
@@ -32,15 +36,29 @@ namespace Levio.Infrastructure.Identity.Configurations
                 .HasMaxLength(500)
                 .IsRequired();
 
+            builder.Property(x => x.OrganizationId)
+                .IsRequired();
+
             builder.HasIndex(x => x.Email)
                 .IsUnique();
 
             builder.HasIndex(x => x.EmployeeCode)
                 .IsUnique();
 
+            builder.HasIndex(x => new { x.Email, x.OrganizationId })
+                .IsUnique();
+
+            builder.HasIndex(x => new { x.EmployeeCode, x.OrganizationId })
+                .IsUnique();
+
             builder.HasOne(x => x.Department)
                 .WithMany(x => x.Users)
                 .HasForeignKey(x => x.DepartmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne(x => x.Organization)
+                .WithMany(x => x.Users)
+                .HasForeignKey(x => x.OrganizationId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }

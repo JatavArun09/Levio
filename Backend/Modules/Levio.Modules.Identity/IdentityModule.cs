@@ -35,6 +35,8 @@ public static class IdentityModule
         services.AddScoped<IEmployeeDirectory, EmployeeDirectory>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<IOrganizationContext, HttpOrganizationContext>();
         services.AddOptions<InitialAdministratorSettings>().Bind(configuration.GetSection("InitialAdministrator"));
         services.AddControllers().AddApplicationPart(typeof(AuthController).Assembly);
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -67,8 +69,11 @@ public static class IdentityModule
                         }
 
                         var employees = context.HttpContext.RequestServices.GetRequiredService<IEmployeeDirectory>();
-                        if (await employees.GetAsync(userId, context.HttpContext.RequestAborted) is not { IsActive: true })
-                            context.Fail("The user account is inactive.");
+                        var employee = await employees.GetAsync(userId, context.HttpContext.RequestAborted);
+                        if (employee is not { IsActive: true } ||
+                            !long.TryParse(context.Principal?.FindFirstValue("organizationId"), out var orgId) ||
+                            orgId <= 0 || employee.OrganizationId != orgId)
+                            context.Fail("The account or organization is no longer active for this session.");
                     }
                 };
             });

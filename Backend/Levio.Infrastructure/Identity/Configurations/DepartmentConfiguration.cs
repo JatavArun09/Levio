@@ -20,12 +20,23 @@ namespace Levio.Infrastructure.Identity.Configurations
             builder.Property(x => x.Description)
                 .HasMaxLength(500);
 
+            builder.Property(x => x.OrganizationId)
+                .IsRequired();
+
             builder.HasIndex(x => x.Name)
+                .IsUnique();
+
+            builder.HasIndex(x => new { x.Name, x.OrganizationId })
                 .IsUnique();
 
             builder.HasOne(x => x.Manager)
                 .WithMany()
                 .HasForeignKey(x => x.ManagerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne(x => x.Organization)
+                .WithMany(x => x.Departments)
+                .HasForeignKey(x => x.OrganizationId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }

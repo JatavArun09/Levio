@@ -20,7 +20,6 @@ namespace Levio.Modules.Identity.Application.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly JwtSettings _jwtSettings;
 
-
         public AuthService(
             IUserRepository userRepository,
             IRefreshTokenRepository refreshTokenRepository,
@@ -42,12 +41,12 @@ namespace Levio.Modules.Identity.Application.Services
         {
             var email = request.Email?.Trim();
             var user = string.IsNullOrWhiteSpace(email) ? null : await _userRepository.GetByEmailAsync(email);
-            if (user is null || !user.ISActive || user.IsDeleted ||
+            if (user is null || !user.IsActive || user.IsDeleted ||
                 !_passwordHasher.Verify(request.Password ?? string.Empty, user.PasswordHash))
                 throw new UnauthorizedAccessException("Invalid email or password.");
 
             user = await _userRepository.GetUserWithRolesAsync(user.Id);
-            if (user is null || !user.ISActive || user.IsDeleted)
+            if (user is null || !user.IsActive || user.IsDeleted)
                 throw new UnauthorizedAccessException("Invalid email or password.");
 
             var accessToken = _jwtTokenService.GenerateAccessToken(user);
@@ -68,6 +67,7 @@ namespace Levio.Modules.Identity.Application.Services
                 AccessToken = accessToken,
                 RefreshToken = refreshToken,
                 ExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenMinutes),
+                RefreshExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenDays),
                 User = ToUserInfo(user)
             };
         }
@@ -105,7 +105,7 @@ namespace Levio.Modules.Identity.Application.Services
 
             var user = await _userRepository.GetUserWithRolesAsync(existingToken.UserId);
 
-            if (user is null || !user.ISActive || user.IsDeleted)
+            if (user is null || !user.IsActive || user.IsDeleted)
             {
                 throw new UnauthorizedAccessException("Invalid refresh token.");
             }
@@ -126,12 +126,14 @@ namespace Levio.Modules.Identity.Application.Services
                 AccessToken = accessToken,
                 RefreshToken = newRefreshToken,
                 ExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenMinutes),
+                RefreshExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenDays),
                 User = ToUserInfo(user)
             };
         }
         private static UserInfoDto ToUserInfo(User user) => new()
         {
             Id = user.Id,
+            PreferredName = user.PreferredName,
             FullName = $"{user.FirstName} {user.LastName}",
             Email = user.Email,
             EmployeeCode = user.EmployeeCode,

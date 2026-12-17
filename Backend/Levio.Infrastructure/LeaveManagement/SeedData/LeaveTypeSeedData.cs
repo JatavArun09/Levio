@@ -19,6 +19,7 @@ namespace Levio.Infrastructure.LeaveManagement.SeedData
                 Name = "Casual Leave",
                 Code = LeaveTypeCode.CL,
                 DefaultDaysPerYear = 12,
+                OrganizationId = 1,
                 IsActive = true,
                 CreatedAt = new DateTime(2026, 6, 1)
             },
@@ -28,6 +29,7 @@ namespace Levio.Infrastructure.LeaveManagement.SeedData
                 Name = "Sick Leave",
                 Code = LeaveTypeCode.SL,
                 DefaultDaysPerYear = 12,
+                OrganizationId = 1,
                 IsActive = true,
                 CreatedAt = new DateTime(2026, 6, 1)
             },
@@ -37,6 +39,7 @@ namespace Levio.Infrastructure.LeaveManagement.SeedData
                 Name = "Earned Leave",
                 Code = LeaveTypeCode.EL,
                 DefaultDaysPerYear = 18,
+                OrganizationId = 1,
                 IsActive = true,
                 CreatedAt = new DateTime(2026, 6, 1)
             },
@@ -46,6 +49,7 @@ namespace Levio.Infrastructure.LeaveManagement.SeedData
                 Name = "Work From Home",
                 Code = LeaveTypeCode.WFH,
                 DefaultDaysPerYear = 0,
+                OrganizationId = 1,
                 IsActive = true,
                 CreatedAt = new DateTime(2026, 6, 1)
             });

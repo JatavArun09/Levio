@@ -17,7 +17,12 @@ public static class ApiHost
             Args = args,
             ApplicationName = typeof(ApiHost).Assembly.GetName().Name
         });
-        builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+        builder.Services.AddControllers().AddJsonOptions(options =>
+        {
+            // Accept and emit enums as strings (e.g. leave type code "CL") so
+            // request bodies and responses stay human-readable and consistent.
+            options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        }).ConfigureApiBehaviorOptions(options =>
         {
             var legacy = options.InvalidModelStateResponseFactory;
             options.InvalidModelStateResponseFactory = context =>

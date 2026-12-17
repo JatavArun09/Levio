@@ -28,6 +28,13 @@ public static class LeaveManagementModule
         services.AddTransient<IValidator<SaveLeaveRequest>, SaveLeaveRequestValidator>();
         services.AddTransient<IValidator<GetLeaveHistory>, GetLeaveHistoryValidator>();
         services.AddTransient<IValidator<GetLeaveBalances>, GetLeaveBalancesValidator>();
+        services.AddTransient<IValidator<ApproveLeaveRequest>, ApproveLeaveRequestValidator>();
+        services.AddTransient<IValidator<RejectLeaveRequest>, RejectLeaveRequestValidator>();
+        services.AddTransient<IValidator<GetPendingApprovals>, GetPendingApprovalsValidator>();
+        services.AddTransient<IValidator<UpsertLeaveBalance>, UpsertLeaveBalanceValidator>();
+        services.AddTransient<IValidator<CreateHoliday>, CreateHolidayValidator>();
+        services.AddTransient<IValidator<GetHolidays>, GetHolidaysValidator>();
+        services.AddTransient<IValidator<UpsertLeaveType>, UpsertLeaveTypeValidator>();
         services.AddControllers().AddApplicationPart(typeof(LeaveRequestsController).Assembly);
         return services;
     }

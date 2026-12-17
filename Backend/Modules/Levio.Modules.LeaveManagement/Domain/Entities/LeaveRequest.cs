@@ -9,6 +9,8 @@ namespace Levio.Modules.LeaveManagement.Domain.Entities
 
         public long LeaveTypeId { get; set; }
 
+        public long OrganizationId { get; set; }
+
         public LeaveType LeaveType { get; set; } = null!;
 
         public DateOnly StartDate { get; set; }
@@ -30,5 +32,7 @@ namespace Levio.Modules.LeaveManagement.Domain.Entities
         public DateTime? ApprovedAt { get; set; }
 
         public long? ApprovedByUserId { get; set; }
+
+        public int ApproverLevel { get; set; } = 1;
     }
 }

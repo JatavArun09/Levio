@@ -23,6 +23,11 @@ namespace Levio.Infrastructure.LeaveManagement.Configurations
             builder.Property(x => x.NumberOfDays)
                 .HasPrecision(5, 2);
 
+            builder.Property(x => x.OrganizationId)
+                .IsRequired();
+
+            builder.HasIndex(x => new { x.OrganizationId, x.Status, x.CreatedAt, x.Id }).HasFilter("[IsDeleted] = 0");
+            builder.HasIndex(x => new { x.OrganizationId, x.UserId, x.CreatedAt, x.Id }).HasFilter("[IsDeleted] = 0");
             builder.HasIndex(x => x.Status);
 
             builder.HasIndex(x => x.StartDate);

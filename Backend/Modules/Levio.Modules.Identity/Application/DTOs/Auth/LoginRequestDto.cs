@@ -7,7 +7,7 @@ namespace Levio.Modules.Identity.Application.DTOs.Auth
         [Required, EmailAddress, StringLength(255)]
         public string Email { get; set; } = string.Empty;
 
-        [Required, StringLength(256, MinimumLength = 12)]
+        [Required, StringLength(256, MinimumLength = 6)]
         public string Password { get; set; } = string.Empty;
     }
 }

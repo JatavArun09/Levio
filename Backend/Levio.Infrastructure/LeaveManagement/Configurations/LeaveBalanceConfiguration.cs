@@ -22,8 +22,11 @@ namespace Levio.Infrastructure.LeaveManagement.Configurations
             builder.Property(x => x.RemainingDays)
                 .HasPrecision(5, 2);
 
+            builder.Property(x => x.OrganizationId)
+                .IsRequired();
+
             builder.HasIndex(x =>
-                new { x.UserId, x.LeaveTypeId, x.Year })
+                new { x.UserId, x.LeaveTypeId, x.Year, x.OrganizationId })
                 .IsUnique();
 
             builder.HasOne<User>()
@@ -33,7 +36,8 @@ namespace Levio.Infrastructure.LeaveManagement.Configurations
 
             builder.HasOne(x => x.LeaveType)
                 .WithMany(x => x.LeaveBalances)
-                .HasForeignKey(x => x.LeaveTypeId);
+                .HasForeignKey(x => x.LeaveTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

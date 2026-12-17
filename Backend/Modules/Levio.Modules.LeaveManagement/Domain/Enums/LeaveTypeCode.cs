@@ -1,10 +1,11 @@
-namespace Levio.Modules.LeaveManagement.Domain.Enums
+namespace Levio.Modules.LeaveManagement.Domain.Enums;
+
+// Built-in codes retained for the defaults on existing installations.
+// Organizations may also define their own codes.
+public static class LeaveTypeCode
 {
-    public enum LeaveTypeCode
-    {
-        CL= 1, // Casual Leave
-        SL = 2, // Sick Leave
-        EL = 3,  // Earned Leave
-        WFH = 4, // Work From Home
-    }
+    public const string CL = "CL";
+    public const string SL = "SL";
+    public const string EL = "EL";
+    public const string WFH = "WFH";
 }

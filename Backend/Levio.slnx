@@ -2,6 +2,7 @@
   <Project Path="Levio.WebApi/Levio.WebApi.csproj" />
   <Project Path="Levio.Infrastructure/Levio.Infrastructure.csproj" />
   <Project Path="Levio.SharedKernel/Levio.SharedKernel.csproj" />
+  <Project Path="Levio.Tests/Levio.Tests.csproj" />
   <Folder Name="/Modules/">
     <Project Path="Modules/Levio.Modules.Identity.Contracts/Levio.Modules.Identity.Contracts.csproj" />
     <Project Path="Modules/Levio.Modules.Identity/Levio.Modules.Identity.csproj" />

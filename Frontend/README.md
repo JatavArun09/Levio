@@ -1,73 +1,34 @@
-# React + TypeScript + Vite
+# Levio web app
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Use Node.js 24 and npm. Start the [ASP.NET Core API](../Backend/README.md)
+with the HTTPS launch profile after applying the database migrations.
+Vite proxies requests under /api to https://localhost:7017.
 
-Currently, two official plugins are available:
+From the Frontend directory run the following commands.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Open http://localhost:5173 and sign in with a local test account.
+Production hosting needs an HTTPS origin, an /api reverse proxy and a
+fallback to index.html for client-side routes.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Configure leave
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+1. In Leave Types, HR can add a type, set day counting, half days, duration
+   and notice, or deactivate a type without losing its history.
+2. In Balances, assign days for the employee and leave year. Use the annual
+   default or enter a specific allocation. Policy edits preserve existing grants.
+3. In Approval Rules, select manager or HR review for a duration range.
+   Set the department manager in Organization and arrange temporary cover in
+   Delegates. HR handles requests that require HR review.
+4. Submit a request from the dashboard. Check the dates, charge and balance
+   before confirming. Drafts reserve no days. The API enforces policy at submission.
+
+## Verification
+
+Run `npm test` for request handling and calendar tests, `npm run lint` for
+ESLint and `npm run build` for TypeScript and the production bundle.
+Test employee, manager and HR accounts separately against the migrated API.

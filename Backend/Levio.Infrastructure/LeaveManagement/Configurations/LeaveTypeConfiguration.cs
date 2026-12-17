@@ -11,12 +11,17 @@ namespace Levio.Infrastructure.LeaveManagement.Configurations
 
             builder.HasKey(x => x.Id);
 
+            builder.Property(x => x.Code).HasMaxLength(16).IsRequired();
+
             builder.Property(x => x.Name)
                 .HasMaxLength(100)
                 .IsRequired();
 
-            builder.HasIndex(x => x.Code)
-                .IsUnique();
+            builder.Property(x => x.OrganizationId)
+                .IsRequired();
+
+            builder.HasIndex(x => new { x.Code, x.OrganizationId })
+                .IsUnique().HasFilter("[IsDeleted] = 0");
         }
 
     }

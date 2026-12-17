@@ -8,6 +8,8 @@ namespace Levio.Modules.LeaveManagement.Domain.Entities
 
         public long LeaveTypeId { get; set; }
 
+        public long OrganizationId { get; set; }
+
         public LeaveType LeaveType { get; set; } = null!;
 
         public int Year { get; set; }

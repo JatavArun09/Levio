@@ -13,13 +13,15 @@ database through a shared EF Core context.
 | `Modules/Levio.Modules.Identity.Contracts` | Employee directory DTO and interface used across module boundaries |
 | `Modules/Levio.Modules.Auditing` | Audit record domain model |
 | `Levio.SharedKernel` | Base entity, base domain exception, generic repository and unit-of-work abstractions |
-| `Levio.Infrastructure` | Shared SQL Server context, module-grouped EF mappings, seeds, repository adapters and migrations |
+| `Levio.Infrastructure` | Shared SQL Server context, module-grouped EF mappings, seeds, repository adapters, audit change interceptor and migrations |
 | `Levio.WebApi` | Composition root, middleware, Swagger, hosting and diagnostic endpoints |
 
 Identity has working authentication services and controllers. Leave Management
-now implements the employee self-service milestone from roadmap phase 8, with
-the repository, validation and authorization work needed from phases 4, 5 and 7.
-Auditing still contains the domain foundation for its later roadmap phase.
+implements the employee self-service milestone from roadmap phase 8, the
+approval/rejection workflow from phase 9, HR balance allocation, and the holiday
+calendar. Auditing's `AuditLog` table is written by the Infrastructure audit
+change interceptor (phase 10); the Auditing module itself still only owns the
+domain model.
 
 ## Dependency rules
 
@@ -67,6 +69,7 @@ From the repository root:
 
 ```powershell
 dotnet build Backend/Levio.slnx --configuration Release
+dotnet test Backend/Levio.Tests --configuration Release --no-build
 dotnet run --project Backend/Levio.WebApi --launch-profile https
 ```
 
@@ -94,7 +97,8 @@ requires a bearer token:
 - `POST /api/Auth/login`
 - `POST /api/Auth/refresh-token`
 - `POST /api/Auth/logout`
-- `GET /api/Auth/me` (requires a bearer token)
+- `GET /api/Auth/me` returns contact and employment details.
+- `PUT /api/Auth/me` updates first and last name, work email, preferred name, work phone and work location. Changing email changes the next sign-in.
 
 All other endpoints require a valid bearer token by default. The former test and
 diagnostic routes have been removed. Controller discovery explicitly includes
@@ -107,10 +111,10 @@ never returned in JSON. Login and refresh are rate limited to five requests per
 minute for each client IP. Token validation checks that the user is still active,
 so disabling or deleting a user invalidates their authenticated requests.
 
-There is no public registration route. The legacy seeded HR administrator is
-disabled by migration `20261102050545_DisableDefaultAdministrator`; provision a
-real active HR administrator through the one-time bootstrap configuration before
-enabling user access:
+There is no public registration route. Review the active sample accounts created
+by the seed migrations before enabling real users. Disable or replace sample
+credentials in any shared environment. On installations without an active HR
+administrator, configure the one-time bootstrap with a valid department.
 
 ```powershell
 $env:InitialAdministrator__Email = 'hr.admin@example.com'
@@ -124,16 +128,17 @@ control and remove the bootstrap variables after the account has been created.
 
 ## Database and migrations
 
-The API does not automatically apply migrations at startup. Apply the latest
-migration before deploying this version; it disables the legacy default admin
-account in existing databases.
+Apply migrations explicitly before deploying this version. Back up the target
+database and review the SQL first. The ConfigurableLeavePolicies migration
+converts the four numeric leave codes to text for every organization and adds
+policy columns and indexes. Custom codes cannot be converted back to the old
+enum. EmployeeProfileFields adds three optional columns to Users.
 
-From the repository root, use these commands when intentionally managing a
-development database:
+Run these commands from the repository root against the intended environment.
 
 ```powershell
 dotnet ef migrations list --project Backend/Levio.Infrastructure --startup-project Backend/Levio.WebApi --configuration Release
-dotnet ef migrations add YourChange --project Backend/Levio.Infrastructure --startup-project Backend/Levio.WebApi --configuration Release
+dotnet ef migrations script --idempotent --project Backend/Levio.Infrastructure --startup-project Backend/Levio.WebApi --configuration Release
 dotnet ef database update --project Backend/Levio.Infrastructure --startup-project Backend/Levio.WebApi --configuration Release
 ```
 
@@ -143,13 +148,15 @@ create a replacement initial migration for existing databases.
 
 ## Leave self-service APIs
 
-All new endpoints use `/api/v1`, require a bearer token, and return the documented
+Leave endpoints require a bearer token. The calendar returns a plain object. Most other routes return the
 `success`, `message`, `data`, `errors` envelope. History includes pagination in
-`meta`; successful cancellation returns HTTP 204. The legacy authentication
-routes and their response shapes are unchanged.
+`meta`; successful cancellation returns HTTP 204. Profile responses include the additional
+contact and employment fields described above.
 
 | Method and route | Behavior |
 | --- | --- |
+| `GET /api/v1/leave-calendar` | Organization date, leave year start month and configured holidays |
+| `POST /api/v1/leave-types`, `PUT /api/v1/leave-types/{id}` | HR creates or updates a policy |
 | `GET /api/v1/leave-types` | List active types |
 | `GET /api/v1/leave-types/{id}` | View active type details |
 | `GET /api/v1/leave-balances?year=2026` | Own allocations, used, pending and available days |
@@ -159,12 +166,53 @@ routes and their response shapes are unchanged.
 | `POST /api/v1/leave-requests` | Submit Pending request, or save Draft |
 | `PUT /api/v1/leave-requests/{id}` | Owner updates a Draft or submits it |
 | `DELETE /api/v1/leave-requests/{id}` | Owner cancels Pending/Draft; restores a Pending reservation |
+| `GET /api/v1/leave-requests/pending?pageNumber=1&pageSize=10&userId=` | Paged approval queue with optional `search`, excludes self |
+| `POST /api/v1/leave-requests/{id}/approve` | Manager/HRAdmin approves a Pending request |
+| `POST /api/v1/leave-requests/{id}/reject` | Manager/HRAdmin rejects a Pending request; body `{ "comment": "10-500 chars" }` |
+| `PUT /api/v1/leave-balances` | HRAdmin upserts an allocation: `{ "userId", "leaveTypeId", "year", "allocatedDays" }` |
+| `GET /api/v1/holidays?year=2026` | Holidays in the leave year |
+| `POST /api/v1/holidays` | HRAdmin adds `{ "date": "YYYY-MM-DD", "name": "2-100 chars" }`; duplicate dates return 409 |
+| `DELETE /api/v1/holidays/{id}` | HRAdmin removes a holiday |
 
 Employee, Manager and HRAdmin roles can use self-service. `RequireAuthenticated`,
 `RequireEmployee`, `RequireManager` and `RequireHRAdmin` policies are registered.
 The service independently checks active employee status and resource access
 through the Identity contract. Request ownership always comes from the JWT,
 never from a submitted employee ID.
+
+### Approval workflow
+
+Only Pending requests can be approved or rejected, and the decision runs inside
+the same per-employee application lock as submission and cancellation, so it
+serializes against the requester's own writes. Approval increments `UsedDays`
+(the `RemainingDays` reservation made at submission stays consumed); rejection
+and cancellation restore `RemainingDays`. Approval stores `ApprovedAt` and
+`ApprovedByUserId`; rejection stores a required plain-text comment.
+
+For manager routing, the department manager or an active delegate can decide
+during the assigned dates. HR administrators can also decide within their own
+organization. An HR rule takes priority over manager routing for matching
+durations. Each request needs a single decision. There is no timed escalation.
+Self-approval is always rejected with
+HTTP 403, including for HRAdmin. Deciding a non-Pending request returns 409. If
+HR reduced the allocation below the reserved days after submission, approval
+returns 422 instead of over-consuming the balance.
+
+### Holidays
+
+Holiday dates live in the `Holidays` table (unique per organization and date) and are managed
+through the holiday endpoints above. The `LeaveCalendar:Holidays` configuration
+array is still honored and is merged with database holidays for day counting;
+the API lists only database rows. Holiday changes affect new requests only —
+stored request durations are never recalculated.
+
+### HR balance allocation
+
+`PUT /api/v1/leave-balances` creates or updates the row for
+user/type/year and recomputes `RemainingDays = AllocatedDays − UsedDays −
+PendingDays`. Allocations below already used or reserved days return 422. The
+target must be an active employee and the leave type active. Submission still
+requires an existing allocation row; missing rows return HTTP 422.
 
 Submit a request, choosing future/current dates:
 
@@ -182,7 +230,7 @@ Submit a request, choosing future/current dates:
 
 Set `saveAsDraft` to `true` to save without reserving balance. A PUT with
 `saveAsDraft=false` submits an existing Draft and performs submission checks.
-For half-day CL/SL, set the same start/end date, `isHalfDay=true`, and
+For a type that allows half days, set the same start/end date, `isHalfDay=true`, and
 `halfDayType="AM"` or `"PM"`. Corrected half-day and user-role enum names match
 the specification; no database column or seeded value changes are required.
 
@@ -190,7 +238,7 @@ Validation rejects past dates, invalid/inactive leave types, reason text outside
 10–500 characters or containing markup delimiters, invalid half-day combinations,
 overlaps with Pending/Approved requests, insufficient balance and excessive
 duration. Opposite AM/PM slots on the same working day may coexist. The default
-limits are 30 eligible days per request, 5 consecutive CL days and 7 calendar
+limits are 30 eligible days per request, 5 eligible CL days and 7 calendar
 days' advance notice for EL. Defaults can be configured before deployment:
 
 ```json
@@ -206,40 +254,54 @@ days' advance notice for EL. Defaults can be configured before deployment:
 }
 ```
 
-The organization time zone defines today. CL/SL/EL exclude Saturdays, Sundays,
-and configured holiday dates (`YYYY-MM-DD`). WFH includes calendar days and uses
+The configured time zone defines today. By default, CL/SL/EL exclude Saturdays, Sundays,
+and holiday dates (`YYYY-MM-DD`) from the `Holidays` table plus the configured
+`LeaveCalendar:Holidays` array. WFH includes calendar days and uses
 its own allocation, without spending CL/SL/EL. The leave year is identified by
 its starting year: `2026` means April 1, 2026 through March 31, 2027 by default.
-Configure the real holiday list before use; none was supplied, so it is empty.
+The holiday list starts empty; HR adds dates through `POST /api/v1/holidays`.
 Keep the year-start setting stable once balances and requests exist.
 
-Pending submission reduces `RemainingDays`; `UsedDays` remains the approved-use
-counter for the approval phase. Drafts reserve nothing. Cancellation restores
-the stored request duration exactly once. A database transaction and a
-transaction-owned, per-employee SQL Server application lock serialize submission
-and cancellation across API instances. Balance/request changes roll back together.
+Pending submission reduces `RemainingDays`; approval moves the days into
+`UsedDays`, rejection and cancellation restore the reservation. Drafts reserve
+nothing. Cancellation restores the stored request duration exactly once. A
+database transaction and a transaction-owned, per-employee SQL Server
+application lock serialize submission, cancellation and approval decisions across
+API instances. Balance/request changes roll back together.
 
-HR must initialize `LeaveBalances` for the employee, type and leave year before
-submission; missing allocations are shown as zero and submission returns HTTP
-422. Existing leave type seeds are preserved (including EL 18 and WFH 0 defaults,
-which differ from the document's policy examples). Type defaults are descriptive,
-not automatic grants. HR allocation and policy administration APIs are later work.
+HR manages policy settings in Leave Types. Codes are permanent, uppercase and
+unique within the organization. The first character must be a letter. Up to
+15 further letters, digits, hyphens or underscores are allowed. Each policy can
+specify half days, working or calendar days, a maximum of 1–366 days per
+request and 0–365 calendar days of notice. Existing types fall back to the
+server settings until overridden.
+
+HR uses Balances to assign an allocation for each employee, leave type and
+year. The annual default is a suggestion. Saving a policy leaves existing
+allocations intact. Missing allocations appear as zero and submission returns
+HTTP 422.
 
 Malformed input returns 400, permission failures 401/403, missing records 404,
 overlap/state/lock conflicts 409, and business rule/balance failures 422. New API
 errors use the versioned envelope without exposing internal exception details.
 
-### Scope decisions and next roadmap work
+### Audit logging (phase 10)
 
-The document contradicts itself on backdated requests and cancellation of approved
-leave. This milestone follows its explicit validation and API restrictions: no
-backdated submission, and cancellation only for Pending/Draft. Approved cancellation,
-manager re-acknowledgment and backdated exceptions await a confirmed workflow.
-Cross-year requests must currently be split into separate applications so each
-reservation has one unambiguous annual balance.
+`AuditChangeInterceptor` (an EF Core `SaveChangesInterceptor` in Infrastructure)
+records every `Create`, `Update`, and `Delete` of `LeaveRequest`, `LeaveBalance`
+and `Holiday` entities into the existing `AuditLogs` table: acting user and IP
+from the HTTP context, correlation ID from the request trace, and JSON old/new
+values for the properties that actually changed (soft deletes are reported as
+`Delete`). Audit rows are written by a guarded follow-up save after the business
+commit, with generated keys filled in, so an audit failure is logged and never
+fails the business write. Auth login/logout events are not yet audited.
 
-Next: phase 9 approval/rejection, team calendar and dashboard; then phase 10 audit
-logging and phase 11 reports. Employee/department/policy administration, balance
-allocation UI, password reset and lockout workflows, notifications and the React
-frontend remain unfinished. No email delivery, document upload or production
-deployment is included in this milestone.
+### Workflow limits and verification
+
+Requests must start today or later and stay within one leave year. Split a
+cross-year absence into separate requests. Employees can cancel drafts and
+pending requests. Approved leave has no self-service cancellation.
+
+The test project runs isolated SQLite fixtures against the EF mappings and
+handlers. Validate generated migrations, filtered indexes and transaction
+locking separately on a SQL Server staging database before rollout.

@@ -4,14 +4,18 @@ namespace Levio.Modules.LeaveManagement.Domain.Repositories;
 
 public interface ILeaveBalanceRepository
 {
-    Task<LeaveBalance?> GetAsync(long userId, long leaveTypeId, int year, CancellationToken cancellationToken);
-    Task<IReadOnlyList<LeaveBalance>> GetForYearAsync(long userId, int year, CancellationToken cancellationToken);
+    Task<LeaveBalance?> GetAsync(long userId, long organizationId, long leaveTypeId, int year, CancellationToken cancellationToken);
+    Task<IReadOnlyList<LeaveBalance>> GetForYearAsync(long userId, long organizationId, int year, CancellationToken cancellationToken);
+    Task<IReadOnlyList<LeaveBalance>> GetTeamForYearAsync(long[] userIds, long organizationId, int year, CancellationToken cancellationToken);
+    Task AddAsync(LeaveBalance balance, CancellationToken cancellationToken);
 }
 
 public interface ILeaveTypeRepository
 {
-    Task<LeaveType?> GetAsync(long id, CancellationToken cancellationToken);
-    Task<IReadOnlyList<LeaveType>> GetActiveAsync(CancellationToken cancellationToken);
+    Task<LeaveType?> GetAsync(long id, long organizationId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<LeaveType>> GetActiveAsync(long organizationId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<LeaveType>> GetAllAsync(long organizationId, CancellationToken cancellationToken);
+    Task AddAsync(LeaveType leaveType, CancellationToken cancellationToken);
 }
 
 public interface ILeaveWriteScope

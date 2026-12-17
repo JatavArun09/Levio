@@ -10,5 +10,6 @@
     <PackageReference Include="FluentValidation" Version="12.1.1" />
     <ProjectReference Include="../../Levio.SharedKernel/Levio.SharedKernel.csproj" />
     <ProjectReference Include="../Levio.Modules.Identity.Contracts/Levio.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="../Levio.Modules.Auditing/Levio.Modules.Auditing.csproj" />
   </ItemGroup>
 </Project>

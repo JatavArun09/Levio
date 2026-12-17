@@ -26,7 +26,7 @@ internal sealed class InitialAdministratorProvisioner(
         foreach (var assignment in hrAdminAssignments)
         {
             var assignedUser = await users.GetUserWithRolesAsync(assignment.UserId);
-            if (assignedUser is { ISActive: true, IsDeleted: false }) return false;
+            if (assignedUser is { IsActive: true, IsDeleted: false }) return false;
         }
 
         var email = settings.Email.Trim();
@@ -34,7 +34,7 @@ internal sealed class InitialAdministratorProvisioner(
             throw new InvalidOperationException("The configured initial administrator email already belongs to a user.");
         if (await users.GetByEmployeeCodeAsync(settings.EmployeeCode.Trim()) is not null)
             throw new InvalidOperationException("The configured initial administrator employee code already belongs to a user.");
-        if (await departments.GetByIdAsync(settings.DepartmentId) is not { IsDeleted: false })
+        if (await departments.GetByIdAsync(settings.DepartmentId) is not { IsDeleted: false } department)
             throw new InvalidOperationException("The configured initial administrator department does not exist or is inactive.");
 
         var now = DateTime.UtcNow;
@@ -45,8 +45,9 @@ internal sealed class InitialAdministratorProvisioner(
             LastName = settings.LastName.Trim(),
             Email = email,
             PasswordHash = passwordHasher.Hash(settings.Password),
-            ISActive = true,
-            DepartmentId = settings.DepartmentId,
+            IsActive = true,
+            DepartmentId = department.Id,
+            OrganizationId = department.OrganizationId,
             DateOfJoining = now,
             CreatedAt = now,
             UpdatedAt = now
@@ -54,6 +55,14 @@ internal sealed class InitialAdministratorProvisioner(
         user.UserRoles.Add(new UserRole
         {
             RoleId = hrAdminRole.Id,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        user.OrganizationUsers.Add(new OrganizationUser
+        {
+            OrganizationId = department.OrganizationId,
+            IsPrimary = true,
+            JoinedAt = now,
             CreatedAt = now,
             UpdatedAt = now
         });

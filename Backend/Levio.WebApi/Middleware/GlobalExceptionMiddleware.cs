@@ -1,8 +1,8 @@
 using Levio.WebApi.DTOs;
 using Levio.SharedKernel.Domain;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using System.Net;
-using System.Text.Json;
 
 namespace Levio.WebApi.Middleware
 {
@@ -21,13 +21,18 @@ namespace Levio.WebApi.Middleware
             {
                 await _next(context);
             }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                // Client disconnected — not a server error; response may be unwritable.
+                return;
+            }
             catch (Exception ex)
             {
                 if (context.Response.HasStarted) throw;
-                if (ex is UnauthorizedAccessException or KeyNotFoundException or ArgumentException or DomainException or ValidationException)
+                if (ex is UnauthorizedAccessException or KeyNotFoundException or DomainException or ValidationException)
                     _logger.LogWarning("Request rejected: {Message}", ex.Message);
                 else
-                    _logger.LogError(ex, "Unhandled exception occurred");
+                    _logger.LogError(ex, "Unhandled request failure {RequestId}", context.TraceIdentifier);
 
                 await HandleExceptionAsync(context, ex);
             }
@@ -70,9 +75,19 @@ namespace Levio.WebApi.Middleware
                     response.Message = exception.Message;
                     break;
 
-                case ArgumentException:
-                    response.StatusCode = (int)HttpStatusCode.BadRequest;
-                    response.Message = exception.Message;
+                case DbUpdateConcurrencyException:
+                    response.StatusCode = (int)HttpStatusCode.Conflict;
+                    response.Message = "This record has changed. Refresh and review it before saving again.";
+                    break;
+
+                case DbUpdateException when IsUniqueViolation(exception):
+                    response.StatusCode = (int)HttpStatusCode.Conflict;
+                    response.Message = "The record conflicts with existing data.";
+                    break;
+
+                case DbUpdateException:
+                    response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                    response.Message = "The change could not be saved.";
                     break;
 
                 default:
@@ -84,6 +99,7 @@ namespace Levio.WebApi.Middleware
                     break;
             }
 
+            context.Response.Headers["X-Request-Id"] = context.TraceIdentifier;
             context.Response.ContentType =
                 "application/json";
 
@@ -98,8 +114,11 @@ namespace Levio.WebApi.Middleware
                 return;
             }
 
-            await context.Response.WriteAsync(
-                JsonSerializer.Serialize(response));
+            await context.Response.WriteAsJsonAsync(response);
         }
+
+        private static bool IsUniqueViolation(Exception exception) =>
+            exception.InnerException is Microsoft.Data.SqlClient.SqlException sqlException
+            && (sqlException.Number is 2601 or 2627);
     }
 }

@@ -1,122 +1,119 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { lazy, type ReactNode } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from './auth/useAuth'
+import { Layout } from './components/Layout'
+import { LoadingPane } from './components/ui'
+import { ErrorBoundary } from './lib/ErrorBoundary'
+import { LoginPage } from './pages/LoginPage'
 
-function App() {
-  const [count, setCount] = useState(0)
+const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage').then(m => ({ default: m.ApprovalsPage })))
+const ApprovalRulesPage = lazy(() => import('./pages/ApprovalRulesPage').then(m => ({ default: m.ApprovalRulesPage })))
+const BalancesPage = lazy(() => import('./pages/BalancesPage').then(m => ({ default: m.BalancesPage })))
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })))
+const HolidaysPage = lazy(() => import('./pages/HolidaysPage').then(m => ({ default: m.HolidaysPage })))
+const LeaveTypeManagementPage = lazy(() => import('./pages/LeaveTypeManagementPage').then(m => ({ default: m.LeaveTypeManagementPage })))
+const LeaveDelegatesPage = lazy(() => import('./pages/LeaveDelegatesPage').then(m => ({ default: m.LeaveDelegatesPage })))
+const LeaveRequestDetailPage = lazy(() => import('./pages/LeaveRequestDetailPage').then(m => ({ default: m.LeaveRequestDetailPage })))
+const OrganizationSettingsPage = lazy(() => import('./pages/OrganizationSettingsPage').then(m => ({ default: m.OrganizationSettingsPage })))
+const RequestsPage = lazy(() => import('./pages/RequestsPage').then(m => ({ default: m.RequestsPage })))
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })))
+const TeamPage = lazy(() => import('./pages/TeamPage').then(m => ({ default: m.TeamPage })))
+const EmployeeDirectoryPage = lazy(() => import('./pages/EmployeeDirectoryPage').then(m => ({ default: m.EmployeeDirectoryPage })))
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { status } = useAuth()
+  if (status === 'loading') return <LoadingPane label="Checking your session…" />
+  if (status === 'anonymous') return <Navigate to="/login" replace />
+  return <>{children}</>
 }
 
-export default App
+function RequireManager({ children }: { children: ReactNode }) {
+  const { isManager } = useAuth()
+  if (!isManager) return <Navigate to="/" replace />
+  return <>{children}</>
+}
+
+function RequireHRAdmin({ children }: { children: ReactNode }) {
+  const { isHr } = useAuth()
+  if (!isHr) return <Navigate to="/" replace />
+  return <>{children}</>
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        }
+      >
+        <Route path="/" element={<ErrorBoundary><DashboardPage /></ErrorBoundary>} />
+        <Route path="/requests" element={<ErrorBoundary><RequestsPage /></ErrorBoundary>} />
+        <Route path="/requests/:id" element={<ErrorBoundary><LeaveRequestDetailPage /></ErrorBoundary>} />
+        <Route
+          path="/team"
+          element={
+            <RequireManager>
+              <ErrorBoundary><TeamPage /></ErrorBoundary>
+            </RequireManager>
+          }
+        />
+        <Route
+          path="/approvals"
+          element={
+            <RequireManager>
+              <ErrorBoundary><ApprovalsPage /></ErrorBoundary>
+            </RequireManager>
+          }
+        />
+        <Route path="/balances" element={<ErrorBoundary><BalancesPage /></ErrorBoundary>} />
+        <Route path="/holidays" element={<ErrorBoundary><HolidaysPage /></ErrorBoundary>} />
+        <Route path="/profile" element={<RequireAuth><ErrorBoundary><ProfilePage /></ErrorBoundary></RequireAuth>} />
+        <Route
+          path="/settings/org"
+          element={
+            <RequireHRAdmin>
+              <ErrorBoundary><OrganizationSettingsPage /></ErrorBoundary>
+            </RequireHRAdmin>
+          }
+        />
+        <Route
+          path="/settings/employees"
+          element={
+            <RequireHRAdmin>
+              <ErrorBoundary><EmployeeDirectoryPage /></ErrorBoundary>
+            </RequireHRAdmin>
+          }
+        />
+        <Route
+          path="/settings/leave-types"
+          element={
+            <RequireHRAdmin>
+              <ErrorBoundary><LeaveTypeManagementPage /></ErrorBoundary>
+            </RequireHRAdmin>
+          }
+        />
+        <Route
+          path="/settings/approval-rules"
+          element={
+            <RequireHRAdmin>
+              <ErrorBoundary><ApprovalRulesPage /></ErrorBoundary>
+            </RequireHRAdmin>
+          }
+        />
+        <Route
+          path="/settings/delegates"
+          element={
+            <RequireManager>
+              <ErrorBoundary><LeaveDelegatesPage /></ErrorBoundary>
+            </RequireManager>
+          }
+        />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
